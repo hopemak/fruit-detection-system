@@ -137,6 +137,7 @@ export default function Recognition() {
     setError(null);
   }
 
+  const [grams, setGrams] = useState(100);
   const info = result ? getFruitInfo(result.prediction) : null;
 
   return (
@@ -227,7 +228,31 @@ export default function Recognition() {
                   <div className="info-grid">
                     <div><span>Calories</span><strong>{info.calories} cal</strong></div>
                     <div><span>Carbs</span><strong>{info.carbs} g</strong></div>
+                    {info.protein !== undefined && <div><span>Protein</span><strong>{info.protein} g</strong></div>}
+                    {info.fat !== undefined && <div><span>Fat</span><strong>{info.fat} g</strong></div>}
+                    {info.fiber !== undefined && <div><span>Fiber</span><strong>{info.fiber} g</strong></div>}
+                    {info.weight && <div><span>Typical weight</span><strong>{info.weight}</strong></div>}
+                    {info.size && <div><span>Typical size</span><strong>{info.size}</strong></div>}
                     <p className="info-note">{info.note} <em>(per 100 g, approximate)</em></p>
+                    <div style={{ gridColumn: "1 / -1", marginTop: 8 }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                        Weight (g):
+                        <input
+                          type="number"
+                          min="1"
+                          value={grams}
+                          onChange={(e) => setGrams(Math.max(0, Number(e.target.value) || 0))}
+                          style={{ width: 90, padding: "6px 8px", borderRadius: 8, border: "1px solid #ccc" }}
+                        />
+                      </label>
+                      <p style={{ margin: "8px 0 0" }}>
+                        For <strong>{grams} g</strong>:{" "}
+                        <strong>{Math.round((info.calories * grams) / 100)} cal</strong>
+                        {" · "}carbs {((info.carbs * grams) / 100).toFixed(1)} g
+                        {" · "}protein {(((info.protein ?? 0) * grams) / 100).toFixed(1)} g
+                        {" · "}fat {(((info.fat ?? 0) * grams) / 100).toFixed(1)} g
+                      </p>
+                    </div>
                   </div>
                 ) : (
                   <p className="muted small" style={{ marginBottom: 18 }}>
