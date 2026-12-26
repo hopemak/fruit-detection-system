@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Fruit & Vegetable Recognition</title>
+<style>
+  body { margin: 0; background: #111; color: #fff; font-family: Arial, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .sub { color: #aaa; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .stage { position: relative; background: #000; border-radius: 16px; overflow: hidden; aspect-ratio: 4 / 3; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tag { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.6); border-radius: 999px;
+         padding: 6px 14px; font-weight: 700; }
+  .card { background: #1d1d1d; border-radius: 16px; padding: 18px; }
+  #label { font-size: 34px; font-weight: 800; margin: 4px 0; text-transform: capitalize; }
+  #conf { color: #8fd45f; font-weight: 700; min-height: 22px; }
+  .row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; color: #ddd; }
+  .bar { background: #333; border-radius: 6px; height: 8px; margin-top: 4px; overflow: hidden; }
+  .bar > div { background: #5fa832; height: 100%; width: 0; }
+  .controls { display: flex; gap: 12px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  button { background: #5fa832; color: #fff; border: 0; border-radius: 999px; padding: 12px 24px;
+           font-size: 16px; font-weight: 700; cursor: pointer; }
+  button.stop { background: #444; }
+  #status { color: #bbb; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Live Fruit &amp; Vegetable Recognition</h1>
+  <div class="sub">Show a fruit or vegetable to the camera. The system recognizes it continuously, with no photo upload.</div>
+  <div class="grid">
+    <div>
+      <div class="stage">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="tag" id="tag">Camera off</div>
+      </div>
+      <div class="controls">
+        <button id="toggle">Start camera</button>
+        <span id="status">Press Start camera and allow access.</span>
+      </div>
+    </div>
+    <div class="card">
+      <div style="color:#aaa">Detected now</div>
+      <div id="label">-</div>
+      <div id="conf"></div>
+      <div id="top"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const video = document.getElementById("video");
+const tag = document.getElementById("tag");
+const statusEl = document.getElementById("status");
+const labelEl = document.getElementById("label");
+const confEl = document.getElementById("conf");
+const topEl = document.getElementById("top");
+const toggle = document.getElementById("toggle");
+const grab = document.createElement("canvas");
+let stream = null, running = false;
+let history = [];
+
+toggle.addEventListener("click", () => (running ? stop() : start()));
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function start() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+  } catch (e) {
+    statusEl.textContent = "Camera unavailable. Allow camera access, and close other apps using the camera.";
+    return;
+  }
+  video.srcObject = stream;
+  await video.play();
+  running = true;
+  history = [];
+  toggle.textContent = "Stop camera";
+  toggle.classList.add("stop");
+  tag.textContent = "Looking...";
+  loop();
+}
+
+function stop() {
+  running = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  toggle.textContent = "Start camera";
+  toggle.classList.remove("stop");
+  tag.textContent = "Camera off";
+  statusEl.textContent = "Camera is off.";
+  showNothing("-");
+}
+
+async function loop() {
+  while (running) {
+    if (!video.videoWidth) { await sleep(100); continue; }
+    const t0 = performance.now();
+    grab.width = video.videoWidth;
+    grab.height = video.videoHeight;
+    grab.getContext("2d").drawImage(video, 0, 0, grab.width, grab.height);
+    const blob = await new Promise(r => grab.toBlob(r, "image/jpeg", 0.8));
+    const fd = new FormData();
+    fd.append("image", blob, "frame.jpg");
+    try {
+      const res = await fetch("/predict", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!running) break;
+      handle(data);
+      statusEl.textContent = "Running: " + (1000 / (performance.now() - t0)).toFixed(1) + " frames/s";
+    } catch (e) {
+      statusEl.textContent = "Cannot reach the server. Is it running?";
+      await sleep(1000);
+    }
+  }
+}
+
+function handle(data) {
+  const ok = data && data.success;
+  history.push({
+    label: ok ? data.prediction : null,
+    conf: ok ? data.confidence : 0,
+    top: ok ? (data.top_predictions || []) : [],
+  });
+  if (history.length > 5) history.shift();
+
+  const counts = {};
+  history.forEach(h => { if (h.label) counts[h.label] = (counts[h.label] || 0) + 1; });
+  let best = null, bestCount = 0;
+  for (const k in counts) if (counts[k] > bestCount) { best = k; bestCount = counts[k]; }
+
+  if (best && bestCount >= 3) {
+    let latest = null;
+    for (let i = history.length - 1; i >= 0; i--) if (history[i].label === best) { latest = history[i]; break; }
+    labelEl.textContent = best;
+    confEl.textContent = Math.round(latest.conf * 100) + "% confidence";
+    tag.textContent = best + " " + Math.round(latest.conf * 100) + "%";
+    topEl.innerHTML = latest.top.map(p =>
+      '<div class="row"><span>' + p.class + '</span><span>' + (p.confidence * 100).toFixed(1) + '%</span></div>' +
+      '<div class="bar"><div style="width:' + (p.confidence * 100) + '%"></div></div>').join("");
+  } else {
+    showNothing("No fruit or vegetable recognized");
+    tag.textContent = "Looking...";
+  }
+}
+
+function showNothing(text) {
+  labelEl.textContent = text;
+  confEl.textContent = "";
+  topEl.innerHTML = "";
+}
+</script>
+</body>
+</html>

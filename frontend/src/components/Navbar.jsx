@@ -36,6 +36,7 @@ export default function Navbar() {
       <nav className={`nb-links ${open ? "open" : ""}`}>
         <NavLink to="/" end>Home</NavLink>
         <NavLink to="/recognize">Recognize</NavLink>
+        <NavLink to="/live">Live</NavLink>
         <NavLink to="/history">History</NavLink>
         {user?.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
 
