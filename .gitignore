@@ -7,3 +7,8 @@ __pycache__/
 kaggle.json
 *.zip
 .vscode/
+yolo-env/
+yolo-env/
+*.pt
+frame.jpg
+result.jpg

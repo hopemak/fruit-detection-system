@@ -1,22 +1,2 @@
-.lv-page { min-height: 100vh; background: #111; color: #fff; }
-.lv-main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 40px; }
-.lv-main h1 { margin: 0 0 6px; font-size: 28px; }
-.lv-sub { color: #aaa; margin: 0 0 16px; }
-.lv-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; }
-@media (max-width: 800px) { .lv-grid { grid-template-columns: 1fr; } }
-.lv-stage { position: relative; background: #000; border-radius: 16px; overflow: hidden; aspect-ratio: 4 / 3; }
-.lv-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lv-tag { position: absolute; left: 12px; top: 12px; background: rgba(0, 0, 0, 0.65); border-radius: 999px; padding: 6px 14px; font-weight: 700; text-transform: capitalize; }
-.lv-controls { display: flex; gap: 12px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
-.lv-btn { background: #5fa832; color: #fff; border: 0; border-radius: 999px; padding: 12px 24px; font-size: 16px; font-weight: 700; cursor: pointer; }
-.lv-btn.stop { background: #444; }
-.lv-status { color: #bbb; font-size: 14px; }
-.lv-card { background: #1d1d1d; border-radius: 16px; padding: 18px; }
-.lv-muted { color: #aaa; }
-.lv-label { font-size: 32px; font-weight: 800; margin: 4px 0; text-transform: capitalize; }
-.lv-conf { color: #8fd45f; font-weight: 700; }
-.lv-info { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
-.lv-info span { background: #2a2a2a; border-radius: 999px; padding: 4px 12px; font-size: 13px; }
-.lv-row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; color: #ddd; text-transform: capitalize; }
-.lv-bar { background: #333; border-radius: 6px; height: 8px; margin-top: 4px; overflow: hidden; }
-.lv-bar > div { background: #5fa832; height: 100%; }
+.live-page { min-height: 100vh; display: flex; flex-direction: column; background: #111; }
+.live-frame { flex: 1; width: 100%; min-height: calc(100vh - 80px); border: 0; background: #111; }

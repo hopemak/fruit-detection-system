@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Fruit & Vegetable Detection</title>
+<style>
+  body { margin: 0; background: #111; color: #fff; font-family: Arial, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .sub { color: #aaa; margin-bottom: 14px; }
+  .stage { position: relative; width: 100%; background: #000; border-radius: 16px; overflow: hidden; }
+  video { display: block; width: 100%; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .bar { display: flex; gap: 14px; align-items: center; margin: 14px 0; flex-wrap: wrap; }
+  button { background: #5fa832; color: #fff; border: 0; border-radius: 999px; padding: 12px 24px;
+           font-size: 16px; font-weight: 700; cursor: pointer; }
+  button.stop { background: #444; }
+  #status { color: #bbb; font-size: 14px; }
+  .card { background: #1d1d1d; border-radius: 14px; padding: 14px 18px; margin-top: 10px; }
+  .chip { display: inline-block; border-radius: 999px; padding: 4px 12px; margin: 4px 6px 0 0; font-weight: 700; color: #fff; }
+  label { font-size: 14px; color: #ccc; }
+  input[type=range] { vertical-align: middle; width: 160px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Live Fruit &amp; Vegetable Detection</h1>
+  <div class="sub">Show fruits or vegetables to the camera. Each one gets a box with its name inside.</div>
+  <div class="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="overlay"></canvas>
+  </div>
+  <div class="bar">
+    <button id="toggle">Start camera</button>
+    <label>Sensitivity: <input type="range" id="conf" min="5" max="80" value="25"> <span id="confval">0.25</span></label>
+    <span id="status">Camera is off.</span>
+  </div>
+  <div class="card">
+    <strong>Detected now:</strong>
+    <div id="list"><span style="color:#888">nothing yet</span></div>
+  </div>
+</div>
+
+<script>
+const video = document.getElementById("video");
+const overlay = document.getElementById("overlay");
+const ctx = overlay.getContext("2d");
+const grab = document.createElement("canvas");
+const statusEl = document.getElementById("status");
+const listEl = document.getElementById("list");
+const toggle = document.getElementById("toggle");
+const confEl = document.getElementById("conf");
+const confVal = document.getElementById("confval");
+let stream = null, running = false;
+
+confEl.addEventListener("input", () => { confVal.textContent = (confEl.value / 100).toFixed(2); });
+toggle.addEventListener("click", () => (running ? stop() : start()));
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function colorFor(label) {
+  let h = 0;
+  for (let i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) % 360;
+  return "hsl(" + h + ", 75%, 42%)";
+}
+
+async function start() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+  } catch (e) {
+    statusEl.textContent = "Camera unavailable. Allow camera access and close other apps using the camera.";
+    return;
+  }
+  video.srcObject = stream;
+  await video.play();
+  running = true;
+  toggle.textContent = "Stop camera";
+  toggle.classList.add("stop");
+  loop();
+}
+
+function stop() {
+  running = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  toggle.textContent = "Start camera";
+  toggle.classList.remove("stop");
+  statusEl.textContent = "Camera is off.";
+  listEl.innerHTML = '<span style="color:#888">nothing yet</span>';
+}
+
+async function loop() {
+  while (running) {
+    if (!video.videoWidth) { await sleep(100); continue; }
+    const t0 = performance.now();
+    grab.width = video.videoWidth;
+    grab.height = video.videoHeight;
+    grab.getContext("2d").drawImage(video, 0, 0);
+    const blob = await new Promise(r => grab.toBlob(r, "image/jpeg", 0.7));
+    const fd = new FormData();
+    fd.append("frame", blob, "frame.jpg");
+    fd.append("conf", String(confEl.value / 100));
+    try {
+      const res = await fetch("/detect", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!running) break;
+      draw(data.detections || []);
+      statusEl.textContent = "Running: " + (1000 / (performance.now() - t0)).toFixed(1) + " frames/s";
+    } catch (e) {
+      statusEl.textContent = "Cannot reach the detection server.";
+      await sleep(1000);
+    }
+  }
+}
+
+function draw(dets) {
+  overlay.width = video.videoWidth;
+  overlay.height = video.videoHeight;
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  ctx.lineWidth = 3;
+  ctx.font = "bold 18px Arial";
+  const names = {};
+  for (const d of dets) {
+    const [x1, y1, x2, y2] = d.box;
+    const x = x1 * overlay.width, y = y1 * overlay.height;
+    const w = (x2 - x1) * overlay.width, h = (y2 - y1) * overlay.height;
+    const color = colorFor(d.label);
+    const text = d.label + " " + d.confidence.toFixed(2);
+    ctx.strokeStyle = color;
+    ctx.strokeRect(x, y, w, h);
+    const tw = ctx.measureText(text).width + 10;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, Math.min(tw, w), 24);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(text, x + 5, y + 18, Math.max(w - 10, 10));
+    if (!names[d.label] || names[d.label] < d.confidence) names[d.label] = d.confidence;
+  }
+  const keys = Object.keys(names);
+  listEl.innerHTML = keys.length
+    ? keys.map(k => '<span class="chip" style="background:' + colorFor(k) + '">' + k + " " + names[k].toFixed(2) + "</span>").join("")
+    : '<span style="color:#888">nothing yet</span>';
+}
+</script>
+</body>
+</html>
