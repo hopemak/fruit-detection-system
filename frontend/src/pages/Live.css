@@ -1,2 +1,26 @@
-.live-page { min-height: 100vh; display: flex; flex-direction: column; background: #111; }
-.live-frame { flex: 1; width: 100%; min-height: calc(100vh - 80px); border: 0; background: #111; }
+.live-page { min-height: 100vh; background: #111; color: #fff; }
+.live-main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 40px; }
+.live-main h1 { margin: 0 0 6px; font-size: 28px; }
+.live-sub { color: #aaa; margin: 0 0 14px; }
+.live-banner { border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; font-size: 22px; font-weight: 800; background: #2a2a2a; color: #bbb; text-transform: capitalize; }
+.live-banner.ok { background: #2e7d32; color: #fff; }
+.live-banner.bad { background: #c62828; color: #fff; text-transform: none; }
+.live-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; }
+@media (max-width: 800px) { .live-grid { grid-template-columns: 1fr; } }
+.live-stage { position: relative; background: #000; border-radius: 16px; overflow: hidden; min-height: 200px; }
+.live-stage video { display: block; width: 100%; }
+.live-stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.live-controls { display: flex; gap: 14px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.live-btn { background: #5fa832; color: #fff; border: 0; border-radius: 999px; padding: 12px 24px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.live-btn.stop { background: #444; }
+.live-label { font-size: 14px; color: #ccc; display: flex; align-items: center; gap: 8px; }
+.live-label input { width: 150px; }
+.live-status { color: #bbb; font-size: 14px; margin-top: 8px; }
+.live-card { background: #1d1d1d; border-radius: 16px; padding: 18px; }
+.live-muted { color: #aaa; }
+.live-name { font-size: 30px; font-weight: 800; margin: 4px 0; text-transform: capitalize; }
+.live-info { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.live-info span { background: #2a2a2a; border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.live-row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; color: #ddd; text-transform: capitalize; }
+.live-bar { background: #333; border-radius: 6px; height: 8px; margin-top: 4px; overflow: hidden; }
+.live-bar > div { background: #5fa832; height: 100%; }
